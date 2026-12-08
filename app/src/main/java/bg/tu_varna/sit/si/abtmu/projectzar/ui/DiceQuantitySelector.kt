@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
+import bg.tu_varna.sit.si.abtmu.projectzar.dice.MAX_DICE_PER_TYPE
 
 @Composable
 fun DiceQuantitySelector(
@@ -56,6 +57,7 @@ fun DiceQuantitySelector(
                 )
                 OutlinedIconButton(
                     onClick = { onQuantityChange(quantity + 1) },
+                    enabled = quantity < MAX_DICE_PER_TYPE,
                     modifier = Modifier.semantics { contentDescription = "Добави зар с $sides страни" }
                 ) {
                     Text("+")

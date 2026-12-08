@@ -28,14 +28,32 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.sp
 import bg.tu_varna.sit.si.abtmu.projectzar.sensors.ShakeDetector
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bg.tu_varna.sit.si.abtmu.projectzar.ui.DiceQuantitySelector
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.RollViewModel
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import bg.tu_varna.sit.si.abtmu.projectzar.dice.supportedDiceSides
+import bg.tu_varna.sit.si.abtmu.projectzar.ui.DiceCatalogScreen
 
+private enum class DiceDestination {
+    PREPARATION,
+    CATALOG,
+    TABLE
+}
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,17 +80,93 @@ fun DiceRoute(
     viewModel: RollViewModel,
     hasAccelerometer: Boolean,
     modifier: Modifier = Modifier) {
-    val faces = viewModel.faces.collectAsStateWithLifecycle()
-    val rollCount = viewModel.rollCount.collectAsStateWithLifecycle()
 
-    DiceScreen(
-        sidesPerDie = viewModel.sidesPerDie,
-        faces = faces.value,
-        rollCount = rollCount.value,
-        onRoll = viewModel::roll,
-        hasAccelerometer = hasAccelerometer,
-        modifier = modifier
+    val destination = rememberSaveable {
+        mutableStateOf(DiceDestination.PREPARATION)
+    }
+
+    val backToPreparation: () -> Unit = {
+        destination.value = DiceDestination.PREPARATION
+    }
+
+    BackHandler(
+        enabled = destination.value != DiceDestination.PREPARATION,
+        onBack = backToPreparation
     )
+
+    if (destination.value == DiceDestination.CATALOG) {
+        Column(modifier = modifier) {
+            Button(onClick = backToPreparation) {
+                Text("Към подготовката")
+            }
+
+            DiceCatalogScreen()
+        }
+        return
+    }
+
+    if(destination.value == DiceDestination.TABLE) {
+        val faces = viewModel.faces.collectAsStateWithLifecycle()
+        val rollCount = viewModel.rollCount.collectAsStateWithLifecycle()
+
+
+        Column(modifier = modifier) {
+            Button(onClick = backToPreparation) {
+                Text("Промени избора")
+            }
+
+            DiceScreen(
+                sidesPerDie = viewModel.sidesPerDie,
+                faces = faces.value,
+                rollCount = rollCount.value,
+                onRoll = viewModel::roll,
+                hasAccelerometer = hasAccelerometer
+            )
+        }
+        return
+    }
+
+    val quantities = supportedDiceSides.associateWith { sides ->
+        viewModel.quantityFor(sides).collectAsStateWithLifecycle().value
+    }
+    val totalDice = quantities.values.sum()
+
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(onClick = { destination.value = DiceDestination.CATALOG }) {
+            Text("Каталог на заровете")
+        }
+
+        for (pair in supportedDiceSides.chunked(2)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (sides in pair) {
+                    DiceQuantitySelector(
+                        sides = sides,
+                        quantity = quantities.getValue(sides),
+                        onQuantityChange = { viewModel.setQuantity(sides, it) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        Button(
+            enabled = totalDice > 0,
+            onClick = {
+                viewModel.prepareTable()
+                destination.value = DiceDestination.TABLE
+            }
+        ) {
+            Text("Към масата ($totalDice)")
+        }
+    }
+
+
 }
 
 @Composable
@@ -86,8 +180,8 @@ fun DiceScreen(
 ) {
     Column(modifier = modifier) {
 
-        Row {
-            sidesPerDie.forEachIndexed { index, sides ->
+        LazyRow {
+            itemsIndexed(sidesPerDie) { index, sides ->
                 Column {
                     Text(text = "$sides страни ")
                     AnimatedDie(
