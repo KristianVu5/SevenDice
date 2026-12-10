@@ -17,7 +17,9 @@ import bg.tu_varna.sit.si.abtmu.projectzar.dice.diceCatalog
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
 
 @Composable
-fun DiceCatalogScreen(modifier: Modifier = Modifier) {
+fun DiceCatalogScreen(
+    onDieClick: (Int) -> Unit,
+    modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -30,7 +32,9 @@ fun DiceCatalogScreen(modifier: Modifier = Modifier) {
         )
 
         for (die in diceCatalog) {
-            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            OutlinedCard(
+                onClick = { onDieClick(die.sides) },
+                modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
                         text = "${die.sides} страни",
@@ -47,6 +51,6 @@ fun DiceCatalogScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun DiceCatalogPreview() {
     ProjectZarTheme {
-        DiceCatalogScreen()
+        DiceCatalogScreen(onDieClick = {})
     }
 }
