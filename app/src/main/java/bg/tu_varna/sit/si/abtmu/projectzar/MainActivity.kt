@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import bg.tu_varna.sit.si.abtmu.projectzar.data.local.AppDatabase
+import bg.tu_varna.sit.si.abtmu.projectzar.data.repository.RollRepository
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.RollViewModel
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.navigation.DiceRoute
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
@@ -21,7 +26,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val sensorManager = getSystemService(SensorManager::class.java)
         val hasAccelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
-        val rollViewModel = ViewModelProvider(this)[RollViewModel::class.java]
+        val factory = viewModelFactory {
+            initializer {
+                val database = AppDatabase.getInstance(applicationContext)
+                val repository = RollRepository(database.diceTypeDao(), database.rollDao())
+                RollViewModel(createSavedStateHandle(),
+                    repository.observeRollHistory(),
+                    saveRoll = repository::saveRoll)
+            }
+        }
+        val rollViewModel = ViewModelProvider(this, factory)[RollViewModel::class.java]
         setContent {
             ProjectZarTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
