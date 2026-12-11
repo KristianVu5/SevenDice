@@ -37,6 +37,7 @@ fun DiceQuantitySelector(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(text = "$sides страни", style = MaterialTheme.typography.titleMedium)
+            DieFace(sides = sides, face = sides)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -31,10 +31,10 @@ class RollViewModel(
     private var tableVersion = 0L
     private val mutableSaveFailed = MutableStateFlow(false)
     val saveFailed = mutableSaveFailed.asStateFlow()
-    val rollHistory: StateFlow<List<RollHistoryEntry>> = historyFlow.stateIn(
+    val rollHistory: StateFlow<List<RollHistoryEntry>?> = historyFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
+        initialValue = null
     )
 
     init {
