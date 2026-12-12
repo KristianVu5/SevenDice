@@ -14,28 +14,53 @@ import bg.tu_varna.sit.si.abtmu.projectzar.dice.MAX_DICE_PER_TYPE
 import bg.tu_varna.sit.si.abtmu.projectzar.dice.rollDice
 import bg.tu_varna.sit.si.abtmu.projectzar.dice.supportedDiceSides
 import bg.tu_varna.sit.si.abtmu.projectzar.dice.RollHistoryEntry
+import bg.tu_varna.sit.si.abtmu.projectzar.dice.RollStatistics
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 
 private const val FACES_KEY = "faces"
 private const val ROLL_COUNT_KEY = "rollCount"
+private const val LAST_ROLL_ID_KEY = "lastRollId"
 
 class RollViewModel(
     private val savedState: SavedStateHandle,
     historyFlow: Flow<List<RollHistoryEntry>>,
+    statisticsFlow: Flow<RollStatistics>,
+    val getRoll: suspend (Long) -> RollHistoryEntry?,
     private val saveRoll: suspend (Long, List<DieResult>) -> Long
 ) : ViewModel() {
     private val saveMutex = Mutex()
     private var tableVersion = 0L
     private val mutableSaveFailed = MutableStateFlow(false)
     val saveFailed = mutableSaveFailed.asStateFlow()
-    val rollHistory: StateFlow<List<RollHistoryEntry>?> = historyFlow.stateIn(
+    val statistics: StateFlow<RollStatistics?> = statisticsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null
     )
+    private val historyAttempt = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val rollHistory: StateFlow<RollHistoryState> = historyAttempt.flatMapLatest {
+        historyFlow.map<List<RollHistoryEntry>, RollHistoryState> { RollHistoryState.Loaded(it) }
+            .onStart { emit(RollHistoryState.Loading) }
+            .catch { failure ->
+                if (failure is CancellationException || failure !is Exception) throw failure
+                emit(RollHistoryState.ReadError)
+            }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RollHistoryState.Loading)
+
+    fun retryRollHistory() {
+        if (rollHistory.value == RollHistoryState.ReadError) historyAttempt.update { it + 1 }
+    }
 
     init {
         // Older versions allowed unlimited quantities.
@@ -56,12 +81,14 @@ class RollViewModel(
         }
 
     val faces = savedState.getStateFlow(FACES_KEY, intArrayOf())
+    val lastRollId = savedState.getStateFlow<Long?>(LAST_ROLL_ID_KEY, null)
 
     fun prepareTable() {
         tableVersion++
         mutableSaveFailed.value = false
         savedState[FACES_KEY] = IntArray(sidesPerDie.size) { 1 }
         savedState[ROLL_COUNT_KEY] = 0
+        savedState[LAST_ROLL_ID_KEY] = null
     }
     val rollCount = savedState.getStateFlow(ROLL_COUNT_KEY,0)
 
@@ -82,7 +109,7 @@ class RollViewModel(
         val versionAtRoll = tableVersion
         viewModelScope.launch {
             saveMutex.withLock {
-                try {
+                val rollId = try {
                     saveRoll(rolledAt, results)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -95,6 +122,7 @@ class RollViewModel(
                 if (versionAtRoll == tableVersion) {
                     mutableSaveFailed.value = false
                     savedState[FACES_KEY] = results.map { it.value }.toIntArray()
+                    savedState[LAST_ROLL_ID_KEY] = rollId
                     savedState[ROLL_COUNT_KEY] = rollCount.value + 1
                 }
             }

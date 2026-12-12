@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">ProjectZar</string>
+    <string name="game_title" translatable="false">Dice Land</string>
+    <string name="app_name">@string/game_title</string>
 </resources>

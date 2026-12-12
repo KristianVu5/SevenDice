@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
                 val repository = RollRepository(database.diceTypeDao(), database.rollDao())
                 RollViewModel(createSavedStateHandle(),
                     repository.observeRollHistory(),
+                    statisticsFlow = repository.observeStatistics(),
+                    getRoll = repository::getRoll,
                     saveRoll = repository::saveRoll)
             }
         }

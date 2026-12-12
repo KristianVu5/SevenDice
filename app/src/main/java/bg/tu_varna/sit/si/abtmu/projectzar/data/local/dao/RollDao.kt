@@ -21,11 +21,9 @@ data class RollHistoryRow(
     val faceValue: Int
 )
 
-@Dao
-abstract class RollDao {
+data class DiceCountRow(val sides: Int, val diceCount: Long, val totalRolls: Long)
 
-    @Query(
-        """
+private const val ROLL_ROWS = """
     SELECT
         r.roll_id AS rollId,
         r.rolled_at AS rolledAt,
@@ -35,10 +33,27 @@ abstract class RollDao {
     FROM rolls AS r
     JOIN roll_results AS rr ON rr.roll_id = r.roll_id
     JOIN dice_types AS dt ON dt.type_id = rr.type_id
-    ORDER BY r.rolled_at DESC, r.roll_id DESC, rr.die_number ASC
-    """
+"""
+
+@Dao
+abstract class RollDao {
+    @Query(
+        """
+        SELECT dt.sides, COUNT(rr.roll_id) AS diceCount,
+               (SELECT COUNT(*) FROM rolls) AS totalRolls
+        FROM dice_types AS dt
+        LEFT JOIN roll_results AS rr ON rr.type_id = dt.type_id
+        GROUP BY dt.type_id, dt.sides
+        ORDER BY dt.sides
+        """
     )
+    abstract fun observeStatistics(): Flow<List<DiceCountRow>>
+
+    @Query(ROLL_ROWS + " ORDER BY r.rolled_at DESC, r.roll_id DESC, rr.die_number ASC")
     abstract fun observeRollHistory(): Flow<List<RollHistoryRow>>
+
+    @Query(ROLL_ROWS + " WHERE r.roll_id = :rollId ORDER BY rr.die_number")
+    abstract suspend fun getRollResults(rollId: Long): List<RollHistoryRow>
 
     @Insert
     protected abstract  suspend fun insertRoll(roll: RollEntity): Long

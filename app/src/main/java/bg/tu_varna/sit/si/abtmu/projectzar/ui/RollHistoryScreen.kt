@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -25,9 +27,12 @@ import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
 
 @Composable
 fun RollHistoryScreen(
-    history: List<RollHistoryEntry>?,
+    history: RollHistoryState,
+    onRetry: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenResult: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState()
 ) {
     val dateFormat = remember {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -38,7 +43,7 @@ fun RollHistoryScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Button(onClick = onBack) {
-            Text("Към подготовката")
+            Text("Към менюто")
         }
 
         Text(
@@ -46,36 +51,41 @@ fun RollHistoryScreen(
             style = MaterialTheme.typography.headlineSmall
         )
 
-        if (history == null) {
-            Text("Зареждане на историята…")
-        } else if (history.isEmpty()) {
-            Text("Няма хвърляния за показване")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(history, key = { entry -> entry.rollId }) { entry ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Хвърляне №${entry.rollId}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(dateFormat.format(Date(entry.rolledAt)))
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        when (history) {
+            RollHistoryState.Loading -> Text("Зареждане на историята…")
+            RollHistoryState.ReadError -> {
+                Text("Историята не се зареди", color = MaterialTheme.colorScheme.error)
+                Button(onClick = onRetry) { Text("Опитай отново") }
+            }
+            is RollHistoryState.Loaded -> if (history.entries.isEmpty()) {
+                Text("Няма хвърляния за показване")
+            } else {
+                LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(history.entries, key = { entry -> entry.rollId }) { entry ->
+                        OutlinedCard(onClick = { onOpenResult(entry.rollId) }, modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                for (die in entry.results) {
-                                    DieFace(sides = die.sides, face = die.value)
+                                Text(
+                                    text = "Хвърляне №${entry.rollId}",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(dateFormat.format(Date(entry.rolledAt)))
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    for (die in entry.results) {
+                                        DieFace(sides = die.sides, face = die.value)
+                                    }
                                 }
+                                Text(
+                                    text = "Общо: ${entry.total}",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                             }
-                            Text(
-                                text = "Общо: ${entry.total}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
                         }
                     }
                 }
@@ -84,23 +94,34 @@ fun RollHistoryScreen(
     }
 }
 
-@Preview(name = "Зареждане", showBackground = true, widthDp = 360)
+@Composable
+private fun HistoryPreviewContent(history: RollHistoryState) {
+    ProjectZarTheme {
+        DiceLandPage(section = DiceLandSection.History) {
+            RollHistoryScreen(history = history, onRetry = {}, onBack = {}, onOpenResult = {})
+        }
+    }
+}
+
+@Preview(name = "Грешка при четене", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun RollHistoryReadErrorPreview() {
+    HistoryPreviewContent(RollHistoryState.ReadError)
+}
+
+@Preview(name = "Зареждане", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryLoadingPreview() {
-    ProjectZarTheme {
-        RollHistoryScreen(history = null, onBack = {})
-    }
+    HistoryPreviewContent(RollHistoryState.Loading)
 }
 
-@Preview(name = "Празна история", showBackground = true, widthDp = 360)
+@Preview(name = "Празна история", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryEmptyPreview() {
-    ProjectZarTheme {
-        RollHistoryScreen(history = emptyList(), onBack = {})
-    }
+    HistoryPreviewContent(RollHistoryState.Loaded(emptyList()))
 }
 
-@Preview(name = "Записано хвърляне", showBackground = true, widthDp = 360)
+@Preview(name = "Записано хвърляне", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryPreview() {
     val sampleRoll = RollHistoryEntry(
@@ -113,10 +134,5 @@ private fun RollHistoryPreview() {
         )
     )
 
-    ProjectZarTheme {
-        RollHistoryScreen(
-            history = listOf(sampleRoll),
-            onBack = {}
-        )
-    }
+    HistoryPreviewContent(RollHistoryState.Loaded(listOf(sampleRoll)))
 }

@@ -57,10 +57,12 @@ fun DiceCatalogScreen(
     }
 }
 
-@Preview(showBackground = true, widthDp = 360)
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun DiceCatalogPreview() {
     ProjectZarTheme {
-        DiceCatalogScreen(onDieClick = {})
+        DiceLandPage(section = DiceLandSection.Catalog) {
+            DiceCatalogScreen(onDieClick = {})
+        }
     }
 }
