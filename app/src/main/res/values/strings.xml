@@ -2,6 +2,7 @@
     <string name="game_title" translatable="false">Dice Land</string>
     <string name="app_name">@string/game_title</string>
     <string name="roll_sound">Звук на заровете</string>
+    <string name="result_vibration">Вибрация при резултат</string>
     <string name="music_title">Разходка из Dice Land</string>
     <string name="settings">Настройки</string>
     <string name="music">Музика</string>

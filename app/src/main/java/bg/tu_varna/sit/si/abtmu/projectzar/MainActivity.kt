@@ -23,11 +23,10 @@ import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
 
 class MainActivity : ComponentActivity() {
     private val audioSettings by lazy { AudioSettings(applicationContext) }
-    private var startMusicOnResume = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_ProjectZar)
         super.onCreate(savedInstanceState)
-        startMusicOnResume = savedInstanceState == null
         enableEdgeToEdge()
         val sensorManager = getSystemService(SensorManager::class.java)
         val hasAccelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
@@ -39,6 +38,7 @@ class MainActivity : ComponentActivity() {
                     repository.observeRollHistory(),
                     statisticsFlow = repository.observeStatistics(),
                     getRoll = repository::getRoll,
+                    deleteHistory = repository::deleteHistory,
                     saveRoll = repository::saveRoll)
             }
         }
@@ -57,11 +57,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (startMusicOnResume) {
-            startMusicOnResume = false
-            audioSettings.startMusicIfEnabled()
-        }
+    override fun onStart() {
+        super.onStart()
+        audioSettings.startMusicIfEnabled()
+    }
+
+    override fun onStop() {
+        // A rotation replaces the activity while the game stays visible.
+        if (!isChangingConfigurations) audioSettings.stopMusicForBackground()
+        super.onStop()
     }
 }

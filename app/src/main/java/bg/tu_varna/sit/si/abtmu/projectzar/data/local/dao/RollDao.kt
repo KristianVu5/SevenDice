@@ -21,7 +21,7 @@ data class RollHistoryRow(
     val faceValue: Int
 )
 
-data class DiceCountRow(val sides: Int, val diceCount: Long, val totalRolls: Long)
+data class FaceCountRow(val sides: Int, val face: Int?, val frequency: Long, val totalRolls: Long)
 
 private const val ROLL_ROWS = """
     SELECT
@@ -39,15 +39,21 @@ private const val ROLL_ROWS = """
 abstract class RollDao {
     @Query(
         """
-        SELECT dt.sides, COUNT(rr.roll_id) AS diceCount,
+        SELECT dt.sides, rr.face_value AS face, COUNT(rr.roll_id) AS frequency,
                (SELECT COUNT(*) FROM rolls) AS totalRolls
         FROM dice_types AS dt
         LEFT JOIN roll_results AS rr ON rr.type_id = dt.type_id
-        GROUP BY dt.type_id, dt.sides
-        ORDER BY dt.sides
+        GROUP BY dt.type_id, dt.sides, rr.face_value
+        ORDER BY dt.sides, rr.face_value
         """
     )
-    abstract fun observeStatistics(): Flow<List<DiceCountRow>>
+    abstract fun observeStatistics(): Flow<List<FaceCountRow>>
+
+    @Query("DELETE FROM rolls WHERE roll_id = :id")
+    abstract suspend fun deleteRoll(id: Long)
+
+    @Query("DELETE FROM rolls WHERE roll_id <= :lastId")
+    abstract suspend fun clearThrough(lastId: Long)
 
     @Query(ROLL_ROWS + " ORDER BY r.rolled_at DESC, r.roll_id DESC, rr.die_number ASC")
     abstract fun observeRollHistory(): Flow<List<RollHistoryRow>>

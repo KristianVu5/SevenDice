@@ -2,4 +2,9 @@
 <resources>
 
     <style name="Theme.ProjectZar" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="dice_launch_sky">#92DAFF</color>
+
+    <style name="Theme.ProjectZar.Launch" parent="Theme.ProjectZar">
+        <item name="android:windowBackground">@drawable/dice_launch</item>
+    </style>
 </resources>

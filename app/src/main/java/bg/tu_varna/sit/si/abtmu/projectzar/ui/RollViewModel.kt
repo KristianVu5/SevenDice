@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import bg.tu_varna.sit.si.abtmu.projectzar.dice.DieResult
+import bg.tu_varna.sit.si.abtmu.projectzar.dice.HistoryDeletion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,17 +31,22 @@ private const val FACES_KEY = "faces"
 private const val ROLL_COUNT_KEY = "rollCount"
 private const val LAST_ROLL_ID_KEY = "lastRollId"
 
+enum class DeletionState { Idle, Deleting, Failed }
+
 class RollViewModel(
     private val savedState: SavedStateHandle,
     historyFlow: Flow<List<RollHistoryEntry>>,
     statisticsFlow: Flow<RollStatistics>,
     val getRoll: suspend (Long) -> RollHistoryEntry?,
+    private val deleteHistory: suspend (HistoryDeletion) -> Unit,
     private val saveRoll: suspend (Long, List<DieResult>) -> Long
 ) : ViewModel() {
     private val saveMutex = Mutex()
     private var tableVersion = 0L
     private val mutableSaveFailed = MutableStateFlow(false)
     val saveFailed = mutableSaveFailed.asStateFlow()
+    private val mutableDeletion = MutableStateFlow(DeletionState.Idle)
+    val deletion = mutableDeletion.asStateFlow()
     private val statisticsAttempt = MutableStateFlow(0)
     private val historyAttempt = MutableStateFlow(0)
     val statistics = observeWithRetry(statisticsFlow, statisticsAttempt)
@@ -65,6 +71,36 @@ class RollViewModel(
 
     fun retryRollHistory() {
         if (rollHistory.value == ReadState.ReadError) historyAttempt.update { it + 1 }
+    }
+
+    fun deleteConfirmed(target: HistoryDeletion) {
+        if (deletion.value == DeletionState.Deleting) return
+        mutableDeletion.value = DeletionState.Deleting
+        viewModelScope.launch {
+            try {
+                saveMutex.withLock {
+                    deleteHistory(target)
+                    val lastId = lastRollId.value
+                    if (lastId != null && when (target) {
+                        is HistoryDeletion.Single -> lastId == target.id
+                        is HistoryDeletion.All -> lastId <= target.lastId
+                    }) savedState[LAST_ROLL_ID_KEY] = null
+                }
+                mutableDeletion.value = DeletionState.Idle
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableDeletion.value = DeletionState.Failed
+            }
+        }
+    }
+
+    fun reuseDice(entry: RollHistoryEntry) {
+        require(entry.canReuse)
+        for (sides in supportedDiceSides) {
+            setQuantity(sides, entry.quantities[sides] ?: 0)
+        }
+        prepareTable()
     }
 
     init {
