@@ -41,25 +41,30 @@ class RollViewModel(
     private var tableVersion = 0L
     private val mutableSaveFailed = MutableStateFlow(false)
     val saveFailed = mutableSaveFailed.asStateFlow()
-    val statistics: StateFlow<RollStatistics?> = statisticsFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = null
-    )
+    private val statisticsAttempt = MutableStateFlow(0)
     private val historyAttempt = MutableStateFlow(0)
+    val statistics = observeWithRetry(statisticsFlow, statisticsAttempt)
+    val rollHistory = observeWithRetry(historyFlow, historyAttempt)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val rollHistory: StateFlow<RollHistoryState> = historyAttempt.flatMapLatest {
-        historyFlow.map<List<RollHistoryEntry>, RollHistoryState> { RollHistoryState.Loaded(it) }
-            .onStart { emit(RollHistoryState.Loading) }
+    private fun <T> observeWithRetry(
+        source: Flow<T>,
+        attempts: StateFlow<Int>
+    ): StateFlow<ReadState<T>> = attempts.flatMapLatest {
+        source.map<T, ReadState<T>> { ReadState.Loaded(it) }
+            .onStart { emit(ReadState.Loading) }
             .catch { failure ->
                 if (failure is CancellationException || failure !is Exception) throw failure
-                emit(RollHistoryState.ReadError)
+                emit(ReadState.ReadError)
             }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RollHistoryState.Loading)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReadState.Loading)
+
+    fun retryStatistics() {
+        if (statistics.value == ReadState.ReadError) statisticsAttempt.update { it + 1 }
+    }
 
     fun retryRollHistory() {
-        if (rollHistory.value == RollHistoryState.ReadError) historyAttempt.update { it + 1 }
+        if (rollHistory.value == ReadState.ReadError) historyAttempt.update { it + 1 }
     }
 
     init {

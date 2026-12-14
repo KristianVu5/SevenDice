@@ -1,12 +1,7 @@
 package bg.tu_varna.sit.si.abtmu.projectzar.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,12 +16,7 @@ fun DiceDetailsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    ScrollablePage(onBack, modifier, backLabel = "Към каталога", spacing = 16.dp) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -49,8 +39,5 @@ fun DiceDetailsScreen(
 
         Text(text = die.description)
 
-        Button(onClick = onBack) {
-            Text("Към каталога")
-        }
     }
 }

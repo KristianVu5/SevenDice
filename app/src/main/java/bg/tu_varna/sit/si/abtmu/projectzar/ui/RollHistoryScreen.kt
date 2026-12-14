@@ -27,7 +27,7 @@ import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
 
 @Composable
 fun RollHistoryScreen(
-    history: RollHistoryState,
+    history: ReadState<List<RollHistoryEntry>>,
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onOpenResult: (Long) -> Unit,
@@ -52,16 +52,16 @@ fun RollHistoryScreen(
         )
 
         when (history) {
-            RollHistoryState.Loading -> Text("Зареждане на историята…")
-            RollHistoryState.ReadError -> {
+            ReadState.Loading -> Text("Зареждане на историята…")
+            ReadState.ReadError -> {
                 Text("Историята не се зареди", color = MaterialTheme.colorScheme.error)
                 Button(onClick = onRetry) { Text("Опитай отново") }
             }
-            is RollHistoryState.Loaded -> if (history.entries.isEmpty()) {
+            is ReadState.Loaded -> if (history.data.isEmpty()) {
                 Text("Няма хвърляния за показване")
             } else {
                 LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(history.entries, key = { entry -> entry.rollId }) { entry ->
+                    items(history.data, key = { entry -> entry.rollId }) { entry ->
                         OutlinedCard(onClick = { onOpenResult(entry.rollId) }, modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
@@ -95,7 +95,7 @@ fun RollHistoryScreen(
 }
 
 @Composable
-private fun HistoryPreviewContent(history: RollHistoryState) {
+private fun HistoryPreviewContent(history: ReadState<List<RollHistoryEntry>>) {
     ProjectZarTheme {
         DiceLandPage(section = DiceLandSection.History) {
             RollHistoryScreen(history = history, onRetry = {}, onBack = {}, onOpenResult = {})
@@ -106,19 +106,19 @@ private fun HistoryPreviewContent(history: RollHistoryState) {
 @Preview(name = "Грешка при четене", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryReadErrorPreview() {
-    HistoryPreviewContent(RollHistoryState.ReadError)
+    HistoryPreviewContent(ReadState.ReadError)
 }
 
 @Preview(name = "Зареждане", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryLoadingPreview() {
-    HistoryPreviewContent(RollHistoryState.Loading)
+    HistoryPreviewContent(ReadState.Loading)
 }
 
 @Preview(name = "Празна история", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
 private fun RollHistoryEmptyPreview() {
-    HistoryPreviewContent(RollHistoryState.Loaded(emptyList()))
+    HistoryPreviewContent(ReadState.Loaded(emptyList()))
 }
 
 @Preview(name = "Записано хвърляне", showBackground = true, widthDp = 360, heightDp = 720)
@@ -134,5 +134,5 @@ private fun RollHistoryPreview() {
         )
     )
 
-    HistoryPreviewContent(RollHistoryState.Loaded(listOf(sampleRoll)))
+    HistoryPreviewContent(ReadState.Loaded(listOf(sampleRoll)))
 }

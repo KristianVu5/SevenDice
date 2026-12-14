@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import bg.tu_varna.sit.si.abtmu.projectzar.audio.AudioSettings
 import bg.tu_varna.sit.si.abtmu.projectzar.data.local.AppDatabase
 import bg.tu_varna.sit.si.abtmu.projectzar.data.repository.RollRepository
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.RollViewModel
@@ -21,8 +22,12 @@ import bg.tu_varna.sit.si.abtmu.projectzar.ui.navigation.DiceRoute
 import bg.tu_varna.sit.si.abtmu.projectzar.ui.theme.ProjectZarTheme
 
 class MainActivity : ComponentActivity() {
+    private val audioSettings by lazy { AudioSettings(applicationContext) }
+    private var startMusicOnResume = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startMusicOnResume = savedInstanceState == null
         enableEdgeToEdge()
         val sensorManager = getSystemService(SensorManager::class.java)
         val hasAccelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
@@ -43,11 +48,20 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     DiceRoute(
                         viewModel = rollViewModel,
+                        audioSettings = audioSettings,
                         hasAccelerometer = hasAccelerometer,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (startMusicOnResume) {
+            startMusicOnResume = false
+            audioSettings.startMusicIfEnabled()
         }
     }
 }

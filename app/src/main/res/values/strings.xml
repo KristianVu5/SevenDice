@@ -1,4 +1,10 @@
 <resources>
     <string name="game_title" translatable="false">Dice Land</string>
     <string name="app_name">@string/game_title</string>
+    <string name="roll_sound">Звук на заровете</string>
+    <string name="music_title">Разходка из Dice Land</string>
+    <string name="settings">Настройки</string>
+    <string name="music">Музика</string>
+    <string name="music_stop">Спри</string>
+    <string name="music_error">Музиката не се зареди. Опитай отново.</string>
 </resources>
