@@ -8,6 +8,19 @@ import org.junit.Test
 class ShakeDetectorTest {
 
     @Test
+    fun backgroundHandoffRequiresRestBeforeCountingANewGesture() {
+        val detector = ShakeDetector(waitForRest = true)
+        val start = 25_000_000_000L
+        assertFalse(detector.recordSample(9.8f, start))
+        assertFalse(detector.recordSample(22f, start + 80_000_000L))
+        assertFalse(detector.recordSample(9.8f, start + 400_000_000L))
+        assertFalse(detector.recordSample(25f, start + 450_000_000L))
+        assertFalse(detector.recordSample(9.8f, start + 950_000_000L))
+        assertTrue(detector.recordSample(21f, start + 980_000_000L))
+        assertFalse(detector.recordSample(24f, start + 990_000_000L))
+    }
+
+    @Test
     fun detectsOneShakeAndAcceptsAnotherAfterRest() {
         val detector = ShakeDetector()
 

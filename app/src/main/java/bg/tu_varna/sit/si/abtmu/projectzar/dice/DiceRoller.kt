@@ -11,7 +11,18 @@ fun rollDice(
     sidesPerDie: List<Int>,
     random: Random = Random.Default
 ): List<DieResult> {
-    return sidesPerDie.map {sides ->
+    return sidesPerDie.map { sides ->
         DieResult(sides = sides, value = rollDie(sides, random))
     }
+}
+
+/** Both the table and quick mode display the exact results passed to storage. */
+internal suspend fun rollAndSave(
+    sides: List<Int>,
+    save: suspend (Long, List<DieResult>) -> Long
+): RollHistoryEntry {
+    val time = System.currentTimeMillis()
+    val results = rollDice(sides)
+    val id = save(time, results)
+    return RollHistoryEntry(id, time, results)
 }
